@@ -100,6 +100,31 @@ label.lb{font-weight:600;font-size:15px;display:block}
 .k1{background:var(--g1)}.k2{background:var(--g2)}.k3{background:var(--g3)}.k4{background:var(--g4)}.k5{background:var(--g5)}
 @media (prefers-color-scheme:dark){.grade{color:#0b0d10}}
 .done{text-align:center;padding:40px 10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.eitem{border-bottom:1px solid var(--line)}
+.eitem:last-child{border-bottom:0}
+.eitem .citem{border-bottom:0}
+.eopen{padding:4px 14px 14px;font-size:16px}
+.eopen .back{margin-top:8px}
+.err-n{color:var(--g1);font-weight:700}
+.deck.errs{border-left:4px solid var(--g1)}
+.deck.incb{border-left:4px solid #f76b15}
+.deck.inc{padding:12px 14px}
+.inc-h{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:0}
+.inc-r{flex:none;width:32px;height:32px;border-radius:9px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:700}
+.inc-t{flex:1;display:flex;flex-direction:column;gap:1px}
+.inc-lv{font-size:12px;font-weight:700}
+.inc-p{flex:none;font-weight:800;font-size:18px;text-align:right}
+.inc-p small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.inc-subs{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.inc-s{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:10px;padding:8px 10px;font-size:14px}
+.inc-s .dot{flex:none;width:9px;height:9px;border-radius:50%}
+.inc-sn{flex:1}
+.inc-sp{flex:none;text-align:right;font-weight:700}
+.inc-sp small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.incbar{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .done .emoji{font-size:54px}
 .note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:16px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
@@ -394,7 +419,7 @@ gearBtn.addEventListener("click", function(){ go("prefs"); });
 function go(view, extra){ state.view=view; if(extra) for(var k in extra) state[k]=extra[k]; render(); window.scrollTo(0,0); }
 function render(){
   var v = state.view;
-  ({home:viewHome, deck:viewDeck, study:viewStudy, edit:viewEdit, import:viewImport, cat:viewCat, settings:viewSettings, backup:viewBackup, prefs:viewPrefs, ready:viewReady}[v] || viewHome)();
+  ({home:viewHome, deck:viewDeck, study:viewStudy, edit:viewEdit, import:viewImport, cat:viewCat, settings:viewSettings, backup:viewBackup, prefs:viewPrefs, ready:viewReady, errors:viewErrors, errstudy:viewErrStudy, inc:viewInc}[v] || viewHome)();
 }
 function isStandalone(){ try{ return navigator.standalone===true || matchMedia("(display-mode: standalone)").matches; }catch(e){ return false; } }
 
@@ -439,6 +464,9 @@ function viewHome(){
       '<span class="pill due">'+due+' para revisar</span><span class="pill new">'+nw+' novos</span><span class="muted">'+ds.length+' '+(ds.length===1?'baralho':'baralhos')+' · '+tot+' cards</span></div></button>';
   });
   decksIn("").forEach(function(d){ h += deckBtn(d); });
+  var ne=errCards("").length;
+  h += '<button class="deck errs" data-act="errors"><div class="deck-name">📕 Caderno de erros</div><div class="deck-meta"><span class="pill" style="color:var(--g1)">'+ne+' '+(ne===1?'card':'cards')+'</span><span class="muted">tudo que você marcou como “Errei”</span></div></button>';
+  h += '<button class="deck incb" data-act="inc"><div class="deck-name">📊 Incidência de temas</div><div class="deck-meta"><span class="muted">o que mais cai na prova, por ponto e subtema</span></div></button>';
   h += '</div><div class="row"><button class="btn primary" data-act="ready">Baralhos prontos</button><button class="btn" data-act="newdeck">+ Novo baralho</button></div>'+
        '<div class="row"><button class="btn" data-act="backup">Backup</button></div>';
   if(db.cards.length>10 && (!db.lastBackup || Date.now()-db.lastBackup>7*DAY))
@@ -453,7 +481,7 @@ function decksIn(cat){ return db.decks.filter(function(d){ return (d.category||"
 function deckBtn(d){
   var s=stats(d.id);
   return '<button class="deck" data-act="open" data-id="'+d.id+'"><div class="deck-name">'+esc(d.name)+'</div><div class="deck-meta">'+
-    '<span class="pill due">'+s.due+' para revisar</span><span class="pill new">'+s.newToday+' novos</span><span class="muted">'+s.total+' cards</span></div></button>';
+    '<span class="pill due">'+s.due+' para revisar</span><span class="pill new">'+s.newToday+' novos</span><span class="muted">'+s.total+' cards</span>'+incPill(d)+'</div></button>';
 }
 function viewCat(){
   var ds=decksIn(state.cat||""); if(!state.cat||!ds.length) return go("home");
@@ -466,7 +494,9 @@ function viewDeck(){
   var d=deckById(state.deckId); if(!d) return go("home");
   state.cat=d.category||""; setHeader(d.name, d.category?"cat":"home");
   var s=stats(d.id), n=s.due+s.newToday;
-  app.innerHTML='<div class="stats"><div><b>'+s.due+'</b><span>para revisar</span></div><div><b>'+s.newToday+'</b><span>novos hoje</span></div><div><b>'+s.total+'</b><span>cards</span></div></div>'+
+  var ib=deckPontos(d).map(function(p){ var x=incOf(p); if(!x) return ""; var lv=INC_LV[x.t[4]];
+    return '<button class="incbar" data-act="incgo" data-p="'+p+'"><span style="color:'+lv[1]+';font-weight:700">● '+lv[0]+'</span><span style="flex:1">P'+p+' · <b>'+incPct(x.t[2])+'%</b> das questões · '+x.rank+'º mais cobrado</span><span class="muted">›</span></button>'; }).join("");
+  app.innerHTML=ib+'<div class="stats"><div><b>'+s.due+'</b><span>para revisar</span></div><div><b>'+s.newToday+'</b><span>novos hoje</span></div><div><b>'+s.total+'</b><span>cards</span></div></div>'+
     '<button class="btn primary big" data-act="study" '+(n?'':'disabled')+'>'+(n?'Estudar ('+n+')':'Nada para hoje 🎉')+'</button>'+
     '<div class="row"><button class="btn" data-act="add">+ Card</button><button class="btn" data-act="import">Importar</button><button class="btn" data-act="settings">Ajustes</button></div>'+
     (s.total ? '<input class="search" id="search" type="search" placeholder="Buscar nos cards" value="'+esc(state.q)+'"><div id="cardlist"></div>'
@@ -531,13 +561,118 @@ function answer(g){
   var c=cardById(session.queue[0]); if(!c) return;
   var d=deckById(c.deckId);
   if(c.state==="new"){ var t=todayStr(); if(!d.newLog||d.newLog.date!==t) d.newLog={date:t,count:0}; d.newLog.count++; }
-  var x=schedule(c,g,false); db.cards[db.cards.indexOf(c)]=x; save();
+  var x=schedule(c,g,false); if(g===1){ x.errIn=true; x.errN=(x.errN||0)+1; x.errLast=Date.now(); } db.cards[db.cards.indexOf(c)]=x; save();
   session.queue.shift();
   if(x.state==="learning" && x.due<=endOfToday()){
     // volta depois de alguns outros cards (nunca logo em seguida, se houver outros)
     var pos = Math.min(session.queue.length, g===1?3:6); session.queue.splice(pos,0,x.id);
   }
   session.done++; session.showBack=false; render();
+}
+
+/* ---------- incidência de temas (prova SBA) ---------- */
+var INC_LV={4:["Altíssima","#e5484d"],3:["Alta","#f76b15"],2:["Média","#e2b203"],1:["Baixa","#30a46c"]};
+var INC=[
+ [31,"Anestesia em Obstetrícia",12.53,59,4,[["Doenças Específicas da Gestação",2.12,10],["Anestesia nas Urgências Obstétricas",1.91,9],["Adaptações Fisiológicas da Gravidez e Implicações na Anestesia",1.49,7],["Circulação Uteroplacentária: fluxo uterino, função placentária, troca de gases, transferência placentária e efeito dos anestésicos",1.49,7],["Analgesia para o Parto Normal",1.27,6],["Fisiologia da Dor do Trabalho de Parto",1.06,5],["Anestesia para Cesariana",0.85,4],["Uterotônicos e Vasopressores",0.85,4],["Anestesia na Gestação de Alto Risco",0.64,3],["Anestesia para Cirurgias Fetais",0.64,3],["Anestesia para Intercorrências Não Obstétricas durante a Gravidez",0.64,3],["Técnicas, Cuidados e Complicações",0.42,2],["Doenças Associadas",0.21,1],["Efeitos de Técnicas e Agentes Anestésicos sobre a Evolução do Trabalho de Parto",0,0],["Técnicas, Indicações, Contraindicações e Complicações",0,0]]],
+ [29,"Fisiologia e Farmacologia do Sistema Urinário",8.07,38,4,[["Filtração Glomerular",1.91,9],["Fisiopatologia, Diagnóstico e Tratamento da Insuficiência Renal Aguda",1.70,8],["Anatomia e Fisiologia",0.85,4],["Circulação Renal",0.85,4],["Diuréticos: Farmacologia",0.85,4],["Sistema Renina-angiotensina-aldosterona",0.64,3],["Depuração Plasmática",0.42,2],["Diálise: Implicações Anestésicas",0.42,2],["Mecanismos de Concentração e Diluição, Excreção de Líquidos e outras Substâncias",0.42,2],["Reabsorção e Secreção Tubular",0.42,2],["Proteção Renal",0.21,1]]],
+ [26,"Equilíbrio Hidroeletrolítico e Acidobásico",7.64,36,3,[["Acidose e Alcalose: Metabólica e Respiratória. Homeostasia",1.91,9],["Tratamento dos Desequilíbrios Acidobásicos",1.27,6],["Metabolismo da Água, do Sódio e do Potássio",0.85,4],["Disfunções Hídricas e Eletrolíticas",0.64,3],["Distribuição da Água Corporal e dos Eletrólitos",0.64,3],["Regulação Renal e Pulmonar do Equilíbrio Acidobásico",0.64,3],["Conceito de Osmolaridade e Pressão Osmótica",0.42,2],["Gasometria. Nomogramas",0.42,2],["Sistemas Tampão: Conceito e Fisiologia dos Tampões Orgânicos",0.42,2],["Fisiopatologia e Aspectos Clínicos",0.21,1],["Hormônio Antidiurético e Aldosterona",0.21,1],["Conceito de Ácido e Base. O pH. Equação de Henderson-Hasselbalch",0,0],["Metabolismo Energético",0,0],["Regulação do Volume Intra e Extravascular",0,0]]],
+ [25,"Bloqueios Periféricos",7.43,35,3,[["Membros Inferiores",2.97,14],["Membros Superiores",2.34,11],["Anatomia, Técnicas, Indicações, Contraindicações e Complicações dos Bloqueios Somáticos",1.06,5],["Anestesia Venosa Regional (Bloqueio de Bier)",0.64,3],["Pescoço",0.21,1],["Técnicas para Localização de Nervos Periféricos",0.21,1],["Tronco",0.21,1],["Cabeça",0,0]]],
+ [27,"Reposição Volêmica e Transfusão",7.22,34,3,[["Reposição de Sangue Total e Frações: Indicações, Cuidados e Complicações",2.97,14],["Soluções Cristaloides",1.70,8],["Expansores Plasmáticos e Carreadores de Oxigênio",1.06,5],["Sangue Estocado: Tipos e Alterações",0.64,3],["Alternativas à Transfusão Heteróloga",0.42,2],["Hemoterapia",0.42,2],["Doenças Transmissíveis pelo Sangue",0.21,1],["Grupos e Compatibilidade Sanguínea",0.21,1]]],
+ [33,"Anestesia para Cirurgia Abdominal",6.37,30,3,[["Anestesia para Procedimentos Videolaparoscópicos",2.34,11],["Fisiopatologia da Obesidade",1.70,8],["Cirurgia Bariátrica",1.27,6],["Técnicas e Agentes Anestésicos: Ação sobre o Funcionamento do Sistema Digestivo",0.64,3],["Pacientes com Doenças Sistêmicas com Repercussões Digestivas ou Abdominais (absorção e/ou metabolismo)",0.42,2],["Correção dos Defeitos da Parede Abdominal",0.21,1],["Cirurgias Abdominais Complexas",0.21,1],["Técnicas, Indicações, Contraindicações e Complicações",0.21,1],["Malformações Digestivas Congênitas ou Adquiridas",0,0]]],
+ [30,"Anestesia em Urologia",5.73,27,3,[["Procedimentos Endoscópicos, Laparoscópicos e Robóticos",2.34,11],["Paciente com Insuficiência Renal Crônica",1.91,9],["Litotripsia Extracorpórea e Nefrolitotripsia Percutânea",1.06,5],["Procedimentos Cirúrgicos Urológicos",0.64,3],["Ação de Agentes e Técnicas Anestésicas sobre o Rim",0,0]]],
+ [36,"Anestesia Ambulatorial",5.10,24,3,[["Critérios de Seleção",2.12,10],["Causas de Retardo de Alta e Reinternação",1.06,5],["Critérios de Alta",0.85,4],["Conceito e Organização da Unidade Ambulatorial. Normas Legais",0.85,4],["Técnicas Anestésicas",0.64,3]]],
+ [28,"Hemostasia e Anticoagulação",4.67,22,3,[["Hemostáticos, Anticoagulantes e Antagonistas: Farmacologia, Complicações e Interações",2.12,10],["Provas Laboratoriais e sua Interpretação",1.06,5],["Mecanismo de Coagulação Sanguínea",0.85,4],["Coagulopatias Dilucionais. Fibrinólise e CIVD",0.42,2],["Anemias. Hemofilia. Hipoprotrombinemia. Trombocitopenia",0.21,1],["Conduta Terapêutica e Implicações na Anestesia",0,0]]],
+ [24,"Anestesia Venosa",4.46,21,3,[["Anestesia Alvo-controlada",2.12,10],["Anestesia Venosa Total",1.27,6],["Anestesia Venosa Balanceada",0.42,2],["Complicações",0.42,2],["Técnicas de Administração",0.42,2],["Indicações e Contraindicações",0,0]]],
+ [21,"Monitorização",4.25,20,3,[["Do Sistema Nervoso Central e Periférico",1.49,7],["Cardiovascular",1.27,6],["Da Temperatura Corporal",1.06,5],["Respiratória",0.21,1],["Uso Clínico da Monitorização",0.21,1]]],
+ [22,"Sistemas de Administração de Anestesia Inalatória",4.03,19,3,[["Vaporizadores: Tipos, Funcionamento e Papel da Temperatura Ambiente",1.06,5],["Absorvedores de CO₂: Composição, Tamanho e Características do Grânulo",0.85,4],["Fluxômetros: Tipos e Funcionamento",0.64,3],["Gases Comprimidos. Armazenamento. Usinas Concentradoras",0.42,2],["Leis dos Gases",0.42,2],["Fluxos Laminar e Turbilhonar",0.21,1],["Sistemas de Inalação com e sem Absorção de CO₂; Valvulares e Avalvulares; Altos e Baixos Fluxos",0.21,1],["Cálculos da Concentração de Vapor",0.21,1],["Capacidade e Características do Recipiente",0.21,1],["Cuidados no Manuseio e Troca do Absorvedor de CO₂",0.21,1],["Cinética, Coeficiente de Solubilidade",0,0],["Conceito de Vapor e Pressão de Vapor",0,0],["Física da Vaporização",0,0],["Física dos Gases: Conceitos e Propriedades",0,0],["Indicadores e Reações Químicas",0,0],["Número de Reynolds e Lei de Poiseuille",0,0],["Princípio de Venturi",0,0]]],
+ [35,"Anestesia para Oftalmologia",3.82,18,2,[["Reflexo Oculocardíaco: Fisiopatologia, Fatores, Complicações, Prevenção e Tratamento",1.49,7],["Técnicas Anestésicas: Indicações, Contraindicações e Complicações",1.49,7],["Paciente com Lesão Penetrante do Globo Ocular",0.64,3],["Fatores que Modificam a Pressão Intraocular (PIO)",0.42,2],["Anatomia e Fisiologia do Olho",0,0]]],
+ [34,"Anestesia para Otorrinolaringologia",3.40,16,2,[["Cirurgia com Laser",1.06,5],["Cirurgia da Laringe",0.85,4],["Cirurgia do Ouvido",0.85,4],["Cirurgia do Nariz e da Faringe",0.64,3],["Laringectomia Total",0.21,1],["Trauma de Laringe",0,0]]],
+ [20,"Metodologia Científica",3.18,15,2,[["Estatística Aplicada à Medicina",1.49,7],["Planejamento da Pesquisa",0.85,4],["Protocolo de Pesquisa",0.42,2],["Erro Estatístico Tipo I e Tipo II",0.42,2],["Tipos de Publicação. Indexação",0.42,2],["Pesquisa no Homem e no Animal",0,0],["Representações Gráficas",0,0],["Consentimento Livre e Esclarecido",0,0],["Fontes de Financiamento",0,0],["Normas Legais (Helsinque, Legislação Federal)",0,0],["Tamanho do Efeito: Estimativa e Interpretação",0,0],["Testes Paramétricos e Não Paramétricos",0,0]]],
+ [32,"Anestesia em Ortopedia",2.97,14,2,[["Técnicas, Cuidados, Indicações e Complicações",1.27,6],["Cirurgia de Coluna",1.06,5],["Quadril, Joelho e Ombro: Fraturas, Artroplastias e Artroscopias",0.64,3],["Outras Cirurgias de Membros. Grandes Próteses",0,0]]],
+ [23,"Anestesia Inalatória",1.70,8,1,[["Complicações: Diagnóstico, Prevenção e Tratamento",0.42,2],["Avaliação Clínica dos Níveis de Anestesia",0.42,2],["Mecanismos de Ação da Anestesia Inalatória: Teorias",0.42,2],["Indicações e Contraindicações",0.21,1],["Técnicas de Administração",0.21,1]]]
+];
+function incPct(p){ return String(p).replace(".",","); }
+function incOf(p){ for(var i=0;i<INC.length;i++) if(INC[i][0]===p) return {rank:i+1,t:INC[i]}; return null; }
+function deckPontos(d){ var m=/ponto\s*(\d+)(?:\s*-\s*(\d+)(?!\d))?/i.exec(d.name||"") || /ponto-?(\d+)(?:-(\d+)-)?/i.exec(d.sourceId||""); if(!m) return []; var a=[+m[1]]; if(m[2] && +m[2]===+m[1]+1) a.push(+m[2]); return a; }
+function incPill(d){ return deckPontos(d).map(function(p){ var x=incOf(p); if(!x) return ""; var lv=INC_LV[x.t[4]]; return '<span class="pill" style="color:'+lv[1]+'">● P'+p+' '+incPct(x.t[2])+'%</span>'; }).join(""); }
+function viewInc(){
+  setHeader("Incidência de temas", state.incBack||"home");
+  var h='<p class="small muted" style="margin-top:0">Quanto cada ponto caiu nas provas analisadas. Toque num tema para ver os subtemas.</p><div class="list">';
+  INC.forEach(function(t,i){
+    var lv=INC_LV[t[4]], open=state.incOpen===t[0];
+    h+='<div class="deck inc" style="border-left:4px solid '+lv[1]+'"><button class="inc-h" data-act="incopen" data-p="'+t[0]+'"><span class="inc-r">'+(i+1)+'</span><span class="inc-t"><span class="inc-lv" style="color:'+lv[1]+'">● '+lv[0]+' incidência</span><b>P'+t[0]+' · '+esc(t[1])+'</b><span class="small muted">'+(t[3]?t[3]+' questões analisadas':'')+'</span></span><span class="inc-p">'+incPct(t[2])+'%<small>'+(open?'▲':'▼')+'</small></span></button>';
+    if(open){
+      if(!t[5].length) h+='<p class="small muted">Sem detalhe de subtemas.</p>';
+      else { h+='<div class="inc-subs">'; t[5].forEach(function(s){ var c=s[1]>=2?INC_LV[2][1]:INC_LV[1][1]; if(!s[2]) c="var(--muted)";
+        h+='<div class="inc-s"><span class="dot" style="background:'+c+'"></span><span class="inc-sn">'+esc(s[0])+'</span><span class="inc-sp">'+incPct(s[1])+'%<small>'+s[2]+' '+(s[2]===1?'questão':'questões')+'</small></span></div>'; }); h+='</div>'; }
+      var ds=db.decks.filter(function(d){ return deckPontos(d).indexOf(t[0])>=0; });
+      if(ds.length){ h+='<div class="small muted" style="margin:10px 0 4px">Seus baralhos deste ponto:</div>'; ds.forEach(function(d){ h+='<button class="chip" style="margin:0 6px 6px 0" data-act="open" data-id="'+d.id+'">'+esc(d.name)+'</button>'; }); }
+    }
+    h+='</div>';
+  });
+  h+='</div>';
+  app.innerHTML=h;
+  if(state.incScroll){ var el=document.querySelector('[data-p="'+state.incScroll+'"]'); state.incScroll=null; if(el) setTimeout(function(){ var y=el.getBoundingClientRect().top+window.scrollY-70; window.scrollTo(0,y); },0); }
+}
+
+/* ---------- caderno de erros ---------- */
+function errCards(cat){
+  return db.cards.filter(function(c){
+    if(!c.errIn || !noteById(c.noteId)) return false;
+    if(!cat) return true; var d=deckById(c.deckId); return d && (d.category||"Sem pasta")===cat;
+  });
+}
+function errSorted(){
+  var cs=errCards(state.errCat||"");
+  if(state.errSort==="mais") cs.sort(function(a,b){ return (b.errN||0)-(a.errN||0) || (b.errLast||0)-(a.errLast||0); });
+  else cs.sort(function(a,b){ return (b.errLast||0)-(a.errLast||0); });
+  return cs;
+}
+function fmtDate(t){ if(!t) return ""; var d=new Date(t); return pad(d.getDate())+"/"+pad(d.getMonth()+1); }
+function viewErrors(){
+  setHeader("Caderno de erros","home");
+  var all=errCards(""), cats={};
+  all.forEach(function(c){ var d=deckById(c.deckId); cats[(d&&d.category)||"Sem pasta"]=1; });
+  var ck=Object.keys(cats).sort(function(a,b){ return a.localeCompare(b,"pt-BR",{numeric:true}); });
+  if(state.errCat && !cats[state.errCat]) state.errCat="";
+  if(!all.length){ app.innerHTML='<div class="done"><div class="emoji">📕</div><h2>Caderno vazio</h2><p class="muted">Todo card que você marcar como <b>Errei</b> no estudo aparece aqui, para revisar depois.</p></div>'; return; }
+  var cs=errSorted(), h='';
+  if(ck.length>1){ h+='<div class="chips"><button class="chip'+(!state.errCat?' on':'')+'" data-act="errcat" data-cat="">Todas ('+all.length+')</button>';
+    ck.forEach(function(k){ h+='<button class="chip'+(state.errCat===k?' on':'')+'" data-act="errcat" data-cat="'+esc(k)+'">📁 '+esc(k)+' ('+errCards(k).length+')</button>'; }); h+='</div>'; }
+  h+='<button class="btn primary big" data-act="errstudy">Estudar o caderno ('+cs.length+')</button>';
+  h+='<div class="chips"><span class="small muted" style="align-self:center">Ordem:</span><button class="chip'+(state.errSort!=="mais"?' on':'')+'" data-act="errsort" data-s="rec">Mais recentes</button><button class="chip'+(state.errSort==="mais"?' on':'')+'" data-act="errsort" data-s="mais">Mais errados</button></div>';
+  h+='<div class="cards">';
+  cs.forEach(function(c){
+    var ch=cardHTML(c), d=deckById(c.deckId), open=state.errOpen===c.id;
+    h+='<div class="eitem"><button class="citem" data-act="erropen" data-id="'+c.id+'"><div class="q">'+esc(stripHTML(ch.front)||"(imagem)")+'</div>'+
+      '<div class="s">'+esc(d?d.name:"")+' · <span class="err-n">errou '+(c.errN||1)+'x</span> · último em '+fmtDate(c.errLast)+'</div></button>';
+    if(open){
+      h+='<div class="eopen content">'+(ch.cloze?'<div class="back">'+ch.back+'</div>':'<div class="front">'+ch.front+'</div><hr style="border:0;border-top:1px dashed var(--line)"><div class="back ans">'+ch.back+'</div>')+expHTML(ch.extra)+
+        '<div class="row"><button class="btn" data-act="errout" data-id="'+c.id+'">✓ Já aprendi, tirar do caderno</button></div></div>';
+    }
+    h+='</div>';
+  });
+  h+='</div><p class="small muted center">Toque num card para ver a resposta. Estudar o caderno não muda a programação das revisões.</p>';
+  app.innerHTML=h; hydrate(app);
+}
+function viewErrStudy(){
+  setHeader("Caderno de erros","errors");
+  var es=state.errSess; if(!es) return go("errors");
+  es.queue=es.queue.filter(function(id){ var c=cardById(id); return c && c.errIn && noteById(c.noteId); });
+  if(!es.queue.length){
+    app.innerHTML='<div class="done"><div class="emoji">📕</div><h2>Caderno revisado</h2><p class="muted">'+es.out+' '+(es.out===1?'card saiu':'cards saíram')+' do caderno · '+es.kept+' '+(es.kept===1?'continua':'continuam')+'.</p><button class="btn primary" data-act="errors">Voltar ao caderno</button></div>';
+    return;
+  }
+  var c=cardById(es.queue[0]), ch=cardHTML(c), d=deckById(c.deckId);
+  var h='<div class="counter"><span>'+es.queue.length+' no caderno</span> · <span class="muted">'+esc(d?d.name:"")+'</span> · <span style="color:var(--g1)">errou '+(c.errN||1)+'x</span></div>'+
+    '<div class="flash content" data-act="errflip">'+(ch.star?'<div class="star">⭐ Mais cobrado</div>':'');
+  if(!es.showBack) h+='<div class="front">'+ch.front+'</div>';
+  else if(ch.cloze) h+='<div class="back">'+ch.back+'</div>'+expHTML(ch.extra);
+  else h+='<div class="front">'+ch.front+'</div><hr><div class="back ans">'+ch.back+'</div>'+expHTML(ch.extra);
+  h+='</div>';
+  if(!es.showBack) h+='<button class="btn primary big" style="margin-top:14px" data-act="errflip">Mostrar resposta</button>';
+  else h+='<div class="row" style="margin-top:14px"><button class="btn" style="color:var(--g1)" data-act="errnext" data-k="keep">Ainda erro<br><small class="muted">fica no caderno</small></button><button class="btn" style="color:var(--g4)" data-act="errnext" data-k="out">Já sei<br><small class="muted">sai do caderno</small></button></div>';
+  app.innerHTML=h; hydrate(app);
 }
 
 /* ---------- editor (estilo Anki) ---------- */
@@ -870,6 +1005,19 @@ var actions={
   },
   newdeck:function(){ ask("Nome do novo baralho:",{input:"",ok:"Criar"}).then(function(n){ if(!n||!n.trim()) return; var d={id:uid(),name:n.trim(),created:Date.now(),newPerDay:20,newLog:{date:"",count:0},category:state.view==="cat"?(state.cat||""):""}; db.decks.push(d); save(); go("deck",{deckId:d.id,q:""}); }); },
   backup:function(){ go("backup"); },
+  errors:function(){ go("errors",{errOpen:null}); },
+  inc:function(){ go("inc",{incOpen:null,incBack:"home"}); },
+  incopen:function(ds){ var p=+ds.p; state.incOpen = state.incOpen===p ? null : p; state.incScroll=state.incOpen; render(); },
+  incgo:function(ds){ go("inc",{incOpen:+ds.p,incScroll:+ds.p,incBack:"deck"}); },
+  errcat:function(ds){ go("errors",{errCat:ds.cat,errOpen:null}); },
+  errsort:function(ds){ go("errors",{errSort:ds.s}); },
+  erropen:function(ds){ state.errOpen = state.errOpen===ds.id ? null : ds.id; render(); },
+  errout:function(ds){ var c=cardById(ds.id); if(c){ c.errIn=false; save(); toast("Tirado do caderno."); } state.errOpen=null; render(); },
+  errstudy:function(){ var q=errSorted().map(function(c){return c.id;}); if(!q.length) return; go("errstudy",{errSess:{queue:q,showBack:false,out:0,kept:0}}); },
+  errflip:function(){ var es=state.errSess; if(es && !es.showBack){ es.showBack=true; render(); } },
+  errnext:function(ds){ var es=state.errSess, c=cardById(es.queue[0]); if(!c) return;
+    if(ds.k==="out"){ c.errIn=false; es.out++; save(); } else es.kept++;
+    es.queue.shift(); es.showBack=false; render(); window.scrollTo(0,0); },
   study:function(){ startSession(); go("study"); },
   add:function(){ go("edit",{noteId:null,returnTo:"deck"}); },
   edit:function(ds){ go("edit",{noteId:ds.id,returnTo:"deck"}); },

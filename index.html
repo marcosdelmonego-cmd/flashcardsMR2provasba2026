@@ -746,7 +746,10 @@ function drawReady(){
   }
   if(!state.readyCat && order.length===1) setHeader(order[0],"home");
   var show=state.readyCat||order[0];
-  var h='<p class="small muted">Feitos a partir das suas apostilas. Toque para adicionar; depois disso funcionam sem internet.</p><div class="list">';
+  var inCat=readyList.filter(function(p){ return (p.category||"Outros")===show; });
+  var missing=inCat.filter(function(p){ return !db.decks.some(function(d){ return d.sourceId===p.id; }); }).length;
+  var h='<p class="small muted">Feitos a partir das suas apostilas. Toque para adicionar; depois disso funcionam sem internet.</p>'+
+    '<button class="btn primary big" data-act="getallpacks" style="width:100%;margin-bottom:12px">'+(missing?'⬇︎ Baixar todos ('+missing+' '+(missing===1?'baralho':'baralhos')+')':'↻ Atualizar todos ('+inCat.length+')')+'</button><div class="list">';
   readyList.forEach(function(p,i){
     if((p.category||"Outros")!==show) return;
     var have=db.decks.some(function(d){ return d.sourceId===p.id; });
@@ -760,8 +763,8 @@ function bindPackFile(){
   var fi=document.getElementById("packfile"); if(!fi) return;
   fi.addEventListener("change",function(){ var f=fi.files&&fi.files[0]; if(!f) return; var rd=new FileReader(); rd.onload=function(){ try{ installPack(JSON.parse(rd.result)); }catch(e){ toast("Arquivo inválido."); } }; rd.readAsText(f); });
 }
-function installPack(p){
-  if(!p || p.format!=="flashcards-deck" || !Array.isArray(p.notes)){ toast("Esse arquivo não é um baralho."); return Promise.resolve(); }
+function installPack(p,quiet){
+  if(!p || p.format!=="flashcards-deck" || !Array.isArray(p.notes)){ if(!quiet) toast("Esse arquivo não é um baralho."); return Promise.resolve(); }
   var pre = (p.id||uid()).replace(/[^a-z0-9-]/gi,"")+"-";
   var media = p.media||{}, jobs=[];
   Object.keys(media).forEach(function(k){ var b=dataURLtoBlob(media[k]); if(b) jobs.push(idbPut("media", pre+k, b)); });
@@ -779,6 +782,7 @@ function installPack(p){
     });
     d.version=p.version||"";
     save(true);
+    if(quiet) return {added:added,updated:updated};
     var nc=cardsOf(d.id).length;
     toast(added?"Baralho adicionado: "+nc+" cards":(updated?updated+" cards atualizados":"Já estava atualizado"));
     go("deck",{deckId:d.id,q:""});
@@ -846,6 +850,20 @@ var actions={
   getpack:function(ds){
     var p=readyList[+ds.i]; toast("Baixando…");
     fetch("decks/"+p.file).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(installPack).catch(function(){ toast("Não consegui baixar. Confira a internet."); });
+  },
+  getallpacks:function(){
+    if(window.__busyAll) return;
+    var show=state.readyCat||((readyList[0]||{}).category)||"Outros";
+    var inCat=readyList.filter(function(p){ return (p.category||"Outros")===show; });
+    var todo=inCat.filter(function(p){ return !db.decks.some(function(d){ return d.sourceId===p.id; }); });
+    if(!todo.length) todo=inCat;
+    window.__busyAll=true; var ok=0, fail=0, i=0;
+    var next=function(){
+      if(i>=todo.length){ window.__busyAll=false; save(true); toast(fail?ok+' baixados, '+fail+' com erro. Confira a internet e toque de novo.':ok+' baralhos prontos!'); drawReady(); return; }
+      var p=todo[i++]; toast('Baixando '+i+' de '+todo.length+'…');
+      fetch("decks/"+p.file).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ return installPack(j,true); }).then(function(){ ok++; },function(){ fail++; }).then(next);
+    };
+    next();
   },
   newdeck:function(){ ask("Nome do novo baralho:",{input:"",ok:"Criar"}).then(function(n){ if(!n||!n.trim()) return; var d={id:uid(),name:n.trim(),created:Date.now(),newPerDay:20,newLog:{date:"",count:0},category:state.view==="cat"?(state.cat||""):""}; db.decks.push(d); save(); go("deck",{deckId:d.id,q:""}); }); },
   backup:function(){ go("backup"); },

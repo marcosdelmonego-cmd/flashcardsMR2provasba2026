@@ -34,6 +34,9 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);
   display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 header h1{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #back{border:0;background:none;color:var(--accent);font-size:17px;padding:6px 8px 6px 0;cursor:pointer}
+#refresh{border:0;background:none;color:var(--accent);font-size:22px;line-height:1;padding:4px 6px;cursor:pointer}
+#refresh.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 #gear{border:0;background:none;color:var(--accent);font-size:15px;font-weight:600;padding:6px 0;cursor:pointer}
 main{max-width:720px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 32px)}
 button{font:inherit;cursor:pointer}
@@ -120,7 +123,7 @@ label.lb{font-weight:600;font-size:15px;display:block}
 </style>
 </head>
 <body>
-<header><button id="back" hidden>‹ Voltar</button><h1 id="title">Flashcards</h1><button id="gear">Ajustes</button></header>
+<header><button id="back" hidden>‹ Voltar</button><h1 id="title">Flashcards</h1><button id="refresh" aria-label="Atualizar" title="Atualizar">↻</button><button id="gear">Ajustes</button></header>
 <main id="app"><p class="muted center">Carregando…</p></main>
 <div id="zoom"><img alt=""></div><button id="zoomx">Fechar ✕</button>
 <div id="toast"></div>
@@ -932,6 +935,25 @@ openIDB().then(function(){ return idbGet("kv","db"); }).then(function(saved){
   render();
   if(/[?&]test/.test(location.search)) window.__fc={db:function(){return db;},go:go,state:state,setSession:function(q){session={queue:q,showBack:true,done:0};}};
 });
+/* ---------- botão atualizar: baixa a versão mais nova (se houver internet) e recarrega ---------- */
+document.getElementById("refresh").onclick=function(){
+  var b=this; if(b.classList.contains("spin")) return; b.classList.add("spin");
+  var done=function(){ location.reload(); };
+  if(!navigator.onLine || !window.caches){ done(); return; }
+  var jobs=[];
+  if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+    jobs.push(navigator.serviceWorker.getRegistration().then(function(r){ return r && r.update(); }).catch(function(){}));
+  }
+  jobs.push(caches.keys().then(function(keys){
+    return fetch("./index.html",{cache:"no-store"}).then(function(res){
+      if(!res||!res.ok) return;
+      return Promise.all(keys.filter(function(k){return k.indexOf("flashcards-")===0;}).map(function(k){
+        return caches.open(k).then(function(c){ return Promise.all([c.put("./index.html",res.clone()),c.put("./",res.clone())]); });
+      }));
+    });
+  }).catch(function(){}));
+  Promise.race([Promise.all(jobs), new Promise(function(r){ setTimeout(r,6000); })]).then(done,done);
+};
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
   window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
 }

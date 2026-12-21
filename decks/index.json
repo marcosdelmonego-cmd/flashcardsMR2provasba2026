@@ -92,8 +92,8 @@
    "id": "ponto32-ortopedia",
    "name": "Ponto 32 · Anestesia em Ortopedia",
    "file": "ponto32-ortopedia.json",
-   "cards": 80,
-   "version": "1",
+   "cards": 83,
+   "version": 2,
    "category": "MR2"
   },
   {

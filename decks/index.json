@@ -37,7 +37,7 @@
    "name": "Ponto 25 · Bloqueios Periféricos",
    "file": "ponto25-bloqueios-perifericos.json",
    "cards": 127,
-   "version": "4",
+   "version": 5,
    "category": "MR2"
   },
   {
@@ -45,7 +45,7 @@
    "name": "Ponto 26 · Equilíbrio Hidroeletrolítico e Acidobásico",
    "file": "ponto26-eletrolitos-acidobase.json",
    "cards": 100,
-   "version": "2",
+   "version": 3,
    "category": "MR2"
   },
   {
@@ -53,7 +53,7 @@
    "name": "Ponto 27 · Reposição Volêmica e Transfusão",
    "file": "ponto27-volemia-transfusao.json",
    "cards": 82,
-   "version": 2,
+   "version": 3,
    "category": "MR2"
   },
   {
@@ -69,7 +69,7 @@
    "name": "Ponto 29 · Fisiologia e Farmacologia do Sistema Urinário",
    "file": "ponto29-fisiologia-renal.json",
    "cards": 81,
-   "version": "2",
+   "version": 3,
    "category": "MR2"
   },
   {
@@ -85,7 +85,7 @@
    "name": "Ponto 31 · Anestesia em Obstetrícia",
    "file": "ponto31-obstetricia.json",
    "cards": 114,
-   "version": "3",
+   "version": 4,
    "category": "MR2"
   },
   {

@@ -124,8 +124,8 @@
    "id": "ponto36-ambulatorial",
    "name": "Ponto 36 · Anestesia Ambulatorial",
    "file": "ponto36-ambulatorial.json",
-   "cards": 82,
-   "version": "1",
+   "cards": 93,
+   "version": 2,
    "category": "MR2"
   },
   {

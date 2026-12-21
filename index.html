@@ -518,7 +518,10 @@ function deckBtn(d){
 function viewCat(){
   var ds=decksIn(state.cat||""); if(!state.cat||!ds.length) return go("home");
   setHeader(state.cat,"home");
-  var h=sortBar(state.cat, ds)+'<div class="list">'; sortDecks(ds, fsortOf(state.cat)).forEach(function(d){ h+=deckBtn(d); });
+  var md=mixDue(state.cat).length;
+  var h='<button class="btn primary big" data-act="mixstudy" '+(md?'':'disabled')+'>'+(md?'🔀 Revisão de cards ('+md+')':'Nada para revisar hoje 🎉')+'</button>'+
+    '<p class="small muted center" style="margin:6px 0 14px">Todos os cards que já deram o tempo, de todos os pontos da pasta, misturados ao acaso.</p>'+
+    sortBar(state.cat, ds)+'<div class="list">'; sortDecks(ds, fsortOf(state.cat)).forEach(function(d){ h+=deckBtn(d); });
   h+='</div><div class="row"><button class="btn" data-act="newdeck">+ Novo baralho em '+esc(state.cat)+'</button></div>';
   app.innerHTML=h;
 }
@@ -565,18 +568,49 @@ function startSession(){
   while(i<due.length || j<pick.length){ for(var k=0;k<3&&i<due.length;k++) q.push(due[i++].id); if(j<pick.length) q.push(pick[j++].id); }
   session={queue:q, showBack:false, done:0};
 }
+/* ---------- revisão mista da pasta: cards vencidos de todos os baralhos, em ordem aleatória (intercalada) ---------- */
+function mixDue(cat){
+  var eod=endOfToday(), ids={};
+  decksIn(cat||"").forEach(function(d){ ids[d.id]=1; });
+  return db.cards.filter(function(c){ return ids[c.deckId] && c.state!=="new" && c.due<=eod && noteById(c.noteId); });
+}
+function startMix(cat){
+  // embaralha dentro de cada ponto e depois sorteia o ponto a cada card (proporcional ao que resta), sem repetir o mesmo ponto em seguida
+  var g={}, keys=[], q=[], last=null;
+  mixDue(cat).forEach(function(c){ if(!g[c.deckId]){ g[c.deckId]=[]; keys.push(c.deckId); } g[c.deckId].push(c.id); });
+  keys.forEach(function(k){ var a=g[k]; for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } });
+  while(true){
+    var opts=keys.filter(function(k){ return g[k].length && k!==last; });
+    if(!opts.length) opts=keys.filter(function(k){ return g[k].length; });
+    if(!opts.length) break;
+    var tot=0; opts.forEach(function(k){ tot+=g[k].length; });
+    var r=Math.random()*tot, pickK=opts[opts.length-1];
+    for(var oi=0;oi<opts.length;oi++){ r-=g[opts[oi]].length; if(r<0){ pickK=opts[oi]; break; } }
+    q.push(g[pickK].shift()); last=pickK;
+  }
+  // lacunas da mesma nota não ficam uma logo depois da outra
+  for(var k=1;k<q.length;k++){
+    if(cardById(q[k]).noteId!==cardById(q[k-1]).noteId) continue;
+    for(var m=k+1;m<q.length;m++){ if(cardById(q[m]).noteId!==cardById(q[k-1]).noteId){ var t2=q[k]; q[k]=q[m]; q[m]=t2; break; } }
+  }
+  session={queue:q, showBack:false, done:0, mix:cat};
+}
 function viewStudy(){
-  var d=deckById(state.deckId); if(!d) return go("home");
-  setHeader(d.name,"deck");
+  var mix=session && session.mix!=null;
+  var d=mix?null:deckById(state.deckId); if(!mix && !d) return go("home");
+  if(mix){ state.cat=session.mix; setHeader("Revisão · "+session.mix,"cat"); } else setHeader(d.name,"deck");
   session.queue=session.queue.filter(function(id){ return cardById(id); });
   if(!session.queue.length){
-    app.innerHTML='<div class="done"><div class="emoji">✅</div><h2>Fim por hoje</h2><p class="muted">'+session.done+' respostas nesta sessão.</p><button class="btn primary" data-act="open" data-id="'+d.id+'">Voltar ao baralho</button></div>';
+    app.innerHTML='<div class="done"><div class="emoji">✅</div><h2>Fim por hoje</h2><p class="muted">'+session.done+' respostas nesta sessão.</p>'+
+      (mix?'<button class="btn primary" data-act="opencat" data-cat="'+esc(session.mix)+'">Voltar à pasta</button>':'<button class="btn primary" data-act="open" data-id="'+d.id+'">Voltar ao baralho</button>')+'</div>';
     return;
   }
   var c=cardById(session.queue[0]), ch=cardHTML(c), n=0,l=0,r=0;
   session.queue.forEach(function(id){ var x=cardById(id); if(x.state==="new") n++; else if(x.state==="learning") l++; else r++; });
   var h='<div class="counter"><span class="n">'+n+' novos</span> · <span class="l">'+l+' aprendendo</span> · <span class="r">'+r+' revisão</span></div>'+
-    '<div class="flash content" data-act="flip">'+(ch.star?'<div class="star">⭐ Mais cobrado</div>':'');
+    '<div class="flash content" data-act="flip">';
+  if(mix && session.showBack){ var cd=deckById(c.deckId); if(cd) h+='<div class="small muted" style="margin-bottom:6px">📂 '+esc(cd.name)+'</div>'; }
+  h+=(ch.star?'<div class="star">⭐ Mais cobrado</div>':'');
   if(!session.showBack) h+='<div class="front">'+ch.front+'</div>';
   else if(ch.cloze) h+='<div class="back">'+ch.back+'</div>'+expHTML(ch.extra);
   else h+='<div class="front">'+ch.front+'</div><hr><div class="back ans">'+ch.back+'</div>'+expHTML(ch.extra);
@@ -1075,9 +1109,10 @@ var actions={
     if(ds.k==="out"){ c.errIn=false; es.out++; save(); } else es.kept++;
     es.queue.shift(); es.showBack=false; render(); window.scrollTo(0,0); },
   study:function(){ startSession(); go("study"); },
+  mixstudy:function(){ startMix(state.cat||""); if(session.queue.length) go("study"); },
   add:function(){ go("edit",{noteId:null,returnTo:"deck"}); },
   edit:function(ds){ go("edit",{noteId:ds.id,returnTo:"deck"}); },
-  editcur:function(){ var c=cardById(session.queue[0]); go("edit",{noteId:c.noteId,returnTo:"study"}); },
+  editcur:function(){ var c=cardById(session.queue[0]); go("edit",{noteId:c.noteId,deckId:c.deckId,returnTo:"study"}); },
   import:function(){ go("import"); },
   settings:function(){ go("settings"); },
   flip:function(){ if(!session.showBack){ session.showBack=true; render(); } },

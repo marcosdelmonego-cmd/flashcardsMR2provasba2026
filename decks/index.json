@@ -68,8 +68,8 @@
    "id": "ponto29-fisiologia-renal",
    "name": "Ponto 29 · Fisiologia e Farmacologia do Sistema Urinário",
    "file": "ponto29-fisiologia-renal.json",
-   "cards": 76,
-   "version": "1",
+   "cards": 81,
+   "version": "2",
    "category": "MR2"
   },
   {
@@ -84,8 +84,8 @@
    "id": "ponto31-obstetricia",
    "name": "Ponto 31 · Anestesia em Obstetrícia",
    "file": "ponto31-obstetricia.json",
-   "cards": 104,
-   "version": "2",
+   "cards": 114,
+   "version": "3",
    "category": "MR2"
   },
   {

@@ -28,8 +28,8 @@
    "id": "ponto24-venosa",
    "name": "Ponto 24 · Anestesia Venosa",
    "file": "ponto24-venosa.json",
-   "cards": 171,
-   "version": "1",
+   "cards": 184,
+   "version": 2,
    "category": "MR2"
   },
   {

@@ -100,8 +100,8 @@
    "id": "ponto33-abdominal",
    "name": "Ponto 33 · Anestesia para Cirurgia Abdominal",
    "file": "ponto33-abdominal.json",
-   "cards": 104,
-   "version": "1",
+   "cards": 124,
+   "version": 2,
    "category": "MR2"
   },
   {

@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para funcionar sem internet.
-var CACHE = "flashcards-v22";
+var CACHE = "flashcards-v23";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", function (e) {

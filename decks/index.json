@@ -12,8 +12,8 @@
    "id": "ponto21-monitorizacao",
    "name": "Ponto 21 · Monitorização",
    "file": "ponto21-monitorizacao.json",
-   "cards": 256,
-   "version": "1",
+   "cards": 263,
+   "version": 2,
    "category": "MR2"
   },
   {

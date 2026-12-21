@@ -487,7 +487,7 @@ function deckBtn(d){
 function viewCat(){
   var ds=decksIn(state.cat||""); if(!state.cat||!ds.length) return go("home");
   setHeader(state.cat,"home");
-  var h='<div class="list">'; ds.forEach(function(d){ h+=deckBtn(d); });
+  var h=sortBar(state.cat, ds)+'<div class="list">'; sortDecks(ds, fsortOf(state.cat)).forEach(function(d){ h+=deckBtn(d); });
   h+='</div><div class="row"><button class="btn" data-act="newdeck">+ Novo baralho em '+esc(state.cat)+'</button></div>';
   app.innerHTML=h;
 }
@@ -595,6 +595,20 @@ var INC=[
 function incPct(p){ return String(p).replace(".",","); }
 function incOf(p){ for(var i=0;i<INC.length;i++) if(INC[i][0]===p) return {rank:i+1,t:INC[i]}; return null; }
 function deckPontos(d){ var m=/ponto\s*(\d+)(?:\s*-\s*(\d+)(?!\d))?/i.exec(d.name||"") || /ponto-?(\d+)(?:-(\d+)-)?/i.exec(d.sourceId||""); if(!m) return []; var a=[+m[1]]; if(m[2] && +m[2]===+m[1]+1) a.push(+m[2]); return a; }
+function fsortOf(cat){ var m=(db.settings&&db.settings.folderSort)||{}; return m[cat]==="inc"?"inc":"ponto"; }
+function deckNum(d){ var m=/ponto\s*(\d+)/i.exec(d.name||"") || /ponto-?(\d+)/i.exec(d.sourceId||""); return m?+m[1]:Infinity; }
+function deckInc(d){ var v=-1; deckPontos(d).forEach(function(p){ var x=incOf(p); if(x && x.t[2]>v) v=x.t[2]; }); return v; }
+function byPonto(a,b){ var na=deckNum(a), nb=deckNum(b); if(na!==nb) return na<nb?-1:1; return (a.name||"").localeCompare(b.name||"","pt-BR",{numeric:true}); }
+function sortDecks(list, mode){ return list.slice().sort(function(a,b){ if(mode==="inc"){ var ia=deckInc(a), ib=deckInc(b); if(ia!==ib) return ib-ia; } return byPonto(a,b); }); }
+function sortBar(cat, list){
+  var mode=fsortOf(cat), anyInc=list.some(function(d){ return deckInc(d)>=0; });
+  var h='<div class="chips"><span class="small muted" style="align-self:center">Ordem:</span>'+
+    '<button class="chip'+(mode==="ponto"?' on':'')+'" data-act="fsort" data-cat="'+esc(cat)+'" data-s="ponto">Por ponto</button>'+
+    '<button class="chip'+(mode==="inc"?' on':'')+'" data-act="fsort" data-cat="'+esc(cat)+'" data-s="inc">Por incidência</button></div>';
+  if(mode==="inc" && !anyInc) h+='<p class="small muted">Ainda não há dados de incidência para os pontos desta pasta. Mostrando por ponto.</p>';
+  else if(mode==="inc") h+='<p class="small muted">Do tema mais cobrado para o menos cobrado. Baralhos sem dado de incidência ficam no fim.</p>';
+  return h;
+}
 function incPill(d){ return deckPontos(d).map(function(p){ var x=incOf(p); if(!x) return ""; var lv=INC_LV[x.t[4]]; return '<span class="pill" style="color:'+lv[1]+'">● P'+p+' '+incPct(x.t[2])+'%</span>'; }).join(""); }
 function viewInc(){
   setHeader("Incidência de temas", state.incBack||"home");
@@ -888,11 +902,13 @@ function drawReady(){
   var inCat=readyList.filter(function(p){ return (p.category||"Outros")===show; });
   var missing=inCat.filter(function(p){ return !db.decks.some(function(d){ return d.sourceId===p.id; }); }).length;
   var h='<p class="small muted">Feitos a partir das suas apostilas. Toque para adicionar; depois disso funcionam sem internet.</p>'+
-    '<button class="btn primary big" data-act="getallpacks" style="width:100%;margin-bottom:12px">'+(missing?'⬇︎ Baixar todos ('+missing+' '+(missing===1?'baralho':'baralhos')+')':'↻ Atualizar todos ('+inCat.length+')')+'</button><div class="list">';
-  readyList.forEach(function(p,i){
-    if((p.category||"Outros")!==show) return;
+    '<button class="btn primary big" data-act="getallpacks" style="width:100%;margin-bottom:12px">'+(missing?'⬇︎ Baixar todos ('+missing+' '+(missing===1?'baralho':'baralhos')+')':'↻ Atualizar todos ('+inCat.length+')')+'</button>';
+  var items=[]; readyList.forEach(function(p,i){ if((p.category||"Outros")===show) items.push({name:p.name, sourceId:p.id, p:p, i:i}); });
+  h+=sortBar(show, items)+'<div class="list">';
+  sortDecks(items, fsortOf(show)).forEach(function(it){
+    var p=it.p, i=it.i;
     var have=db.decks.some(function(d){ return d.sourceId===p.id; });
-    h+='<div class="deck"><div class="deck-name">'+esc(p.name)+'</div><div class="deck-meta"><span class="muted">'+esc(p.cards||"")+' cards</span>'+(p.version?'<span class="muted">versão '+esc(p.version)+'</span>':'')+'</div>'+
+    h+='<div class="deck"><div class="deck-name">'+esc(p.name)+'</div><div class="deck-meta"><span class="muted">'+esc(p.cards||"")+' cards</span>'+(p.version?'<span class="muted">versão '+esc(p.version)+'</span>':'')+incPill(it)+'</div>'+
       '<div class="row" style="margin-bottom:0"><button class="btn '+(have?'':'primary')+'" data-act="getpack" data-i="'+i+'">'+(have?'Atualizar conteúdo':'Adicionar')+'</button></div></div>';
   });
   h+='</div>'+readyFileBox();
@@ -1012,6 +1028,7 @@ var actions={
   incgo:function(ds){ go("inc",{incOpen:+ds.p,incScroll:+ds.p,incBack:"deck"}); },
   errcat:function(ds){ go("errors",{errCat:ds.cat,errOpen:null}); },
   errsort:function(ds){ go("errors",{errSort:ds.s}); },
+  fsort:function(ds){ db.settings=db.settings||{}; db.settings.folderSort=db.settings.folderSort||{}; db.settings.folderSort[ds.cat]=ds.s; save(); if(state.view==="ready" && readyList) drawReady(); else render(); },
   erropen:function(ds){ state.errOpen = state.errOpen===ds.id ? null : ds.id; render(); },
   errout:function(ds){ var c=cardById(ds.id); if(c){ c.errIn=false; save(); toast("Tirado do caderno."); } state.errOpen=null; render(); },
   errstudy:function(){ var q=errSorted().map(function(c){return c.id;}); if(!q.length) return; go("errstudy",{errSess:{queue:q,showBack:false,out:0,kept:0}}); },

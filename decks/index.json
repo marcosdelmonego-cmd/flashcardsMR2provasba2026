@@ -52,8 +52,8 @@
    "id": "ponto27-volemia-transfusao",
    "name": "Ponto 27 · Reposição Volêmica e Transfusão",
    "file": "ponto27-volemia-transfusao.json",
-   "cards": 56,
-   "version": "1",
+   "cards": 82,
+   "version": 2,
    "category": "MR2"
   },
   {
